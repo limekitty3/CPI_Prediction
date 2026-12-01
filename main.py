@@ -339,12 +339,50 @@ def exchange_simulation():
     print("※ 실제 경제적 인과관계를 의미하지 않습니다.")
 
 
-# 12. 프로그램 실행
+# 12. 통합 서비스 메뉴
+def main():
+
+    while True:
+
+        print("\n" + "=" * 50)
+        print("CPI Prediction Service")
+        print("머신러닝 기반 소비자물가지수 예측 서비스")
+        print("=" * 50)
+
+        print("1. 소비자물가지수 예측")
+        print("2. 국제유가 변동 시뮬레이션")
+        print("3. 환율 변동 시뮬레이션")
+        print("4. 프로그램 종료")
+
+        print("-" * 50)
+
+        choice = input(
+            "원하는 기능의 번호를 입력하세요 (1~4): "
+        ).strip()
+
+        if choice == "1":
+            prediction_service()
+
+        elif choice == "2":
+            oil_simulation()
+
+        elif choice == "3":
+            exchange_simulation()
+
+        elif choice == "4":
+            print("\n서비스를 이용해 주셔서 감사합니다.")
+            print("프로그램을 종료합니다.")
+            break
+
+        else:
+            print("\n잘못된 입력입니다.")
+            print("1부터 4까지의 번호를 입력해 주세요.")
+            continue
+
+        input("\n메인 메뉴로 돌아가려면 Enter를 누르세요.")
+
+
+# 13. 프로그램 실행
 if __name__ == "__main__":
+    main()
 
-    print("=" * 50)
-    print("CPI Prediction Service")
-    print("머신러닝 기반 소비자물가지수 예측 서비스")
-    print("=" * 50)
-
-    exchange_simulation()
