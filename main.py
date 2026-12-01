@@ -256,8 +256,90 @@ def oil_simulation():
     print("※ 2024년 5월까지의 데이터로 학습된 모델입니다.")
     print("※ 실제 경제적 인과관계를 의미하지 않습니다.")
 
+# 11. 환율 변동 시뮬레이션
+def exchange_simulation():
 
-# 11. 프로그램 실행
+    print("\n===== 환율 변동 시뮬레이션 =====")
+
+    dubai, oman, exchange_rate, previous_cpi = (
+        get_user_inputs()
+    )
+
+    exchange_change = get_change_rate(
+        "원/달러 환율 변동률(%): "
+    )
+
+    # 기존 조건에서 CPI 예측
+    original_prediction = predict_cpi(
+        dubai,
+        oman,
+        exchange_rate,
+        previous_cpi
+    )
+
+    # 환율 변동 적용
+    new_exchange_rate = (
+        exchange_rate * (1 + exchange_change / 100)
+    )
+
+    # 기존 조건의 데이터 범위 확인
+    check_input_range(
+        dubai,
+        oman,
+        exchange_rate,
+        previous_cpi
+    )
+
+    # 변동 후 데이터 범위 확인
+    check_input_range(
+        dubai,
+        oman,
+        new_exchange_rate,
+        previous_cpi
+    )
+
+    # 변동 후 CPI 예측
+    new_prediction = predict_cpi(
+        dubai,
+        oman,
+        new_exchange_rate,
+        previous_cpi
+    )
+
+    difference = new_prediction - original_prediction
+
+    print("\n===== 환율 시뮬레이션 결과 =====")
+
+    print(f"환율 변동률: {exchange_change:+.2f}%")
+
+    print(
+        f"원/달러 환율: {exchange_rate:,.2f}원 -> "
+        f"{new_exchange_rate:,.2f}원"
+    )
+
+    print(f"두바이유: ${dubai:.2f} (고정)")
+    print(f"오만유: ${oman:.2f} (고정)")
+    print(f"이전 달 CPI: {previous_cpi:.3f} (고정)")
+
+    if exchange_change > 0:
+        print("환율 상승: 원화 가치 하락")
+
+    elif exchange_change < 0:
+        print("환율 하락: 원화 가치 상승")
+
+    else:
+        print("환율 변동 없음")
+
+    print(f"\n기존 예측 CPI: {original_prediction:.3f}")
+    print(f"변동 후 예측 CPI: {new_prediction:.3f}")
+    print(f"예측 CPI 변화: {difference:+.3f}p")
+
+    print("\n※ 국제유가와 이전 달 CPI는 일정하다고 가정합니다.")
+    print("※ 2024년 5월까지의 데이터로 학습된 모델입니다.")
+    print("※ 실제 경제적 인과관계를 의미하지 않습니다.")
+
+
+# 12. 프로그램 실행
 if __name__ == "__main__":
 
     print("=" * 50)
@@ -265,5 +347,4 @@ if __name__ == "__main__":
     print("머신러닝 기반 소비자물가지수 예측 서비스")
     print("=" * 50)
 
-    oil_simulation()
-
+    exchange_simulation()
