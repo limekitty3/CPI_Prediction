@@ -161,7 +161,103 @@ def prediction_service():
     print("※ 입력한 당월 유가와 환율을 전제로 한 예측입니다.")
 
 
-# 9. 프로그램 실행
+# 9. 변동률 입력 및 예외 처리
+def get_change_rate(message):
+
+    while True:
+
+        try:
+            rate = float(input(message))
+
+            if not np.isfinite(rate) or rate <= -100:
+                print("변동률은 -100%보다 커야 합니다.")
+                continue
+
+            return rate
+
+        except ValueError:
+            print("숫자만 입력해 주세요.")
+
+
+# 10. 국제유가 변동 시뮬레이션
+def oil_simulation():
+
+    print("\n===== 국제유가 변동 시뮬레이션 =====")
+
+    dubai, oman, exchange_rate, previous_cpi = (
+        get_user_inputs()
+    )
+
+    oil_change = get_change_rate(
+        "국제유가 변동률(%): "
+    )
+
+    # 기존 조건에서 CPI 예측
+    original_prediction = predict_cpi(
+        dubai,
+        oman,
+        exchange_rate,
+        previous_cpi
+    )
+
+    # 국제유가 변동 적용
+    new_dubai = dubai * (1 + oil_change / 100)
+    new_oman = oman * (1 + oil_change / 100)
+
+    # 기존 조건의 데이터 범위 확인
+    check_input_range(
+        dubai,
+        oman,
+        exchange_rate,
+        previous_cpi
+    )
+
+    # 변동 후 데이터 범위 확인
+    check_input_range(
+        new_dubai,
+        new_oman,
+        exchange_rate,
+        previous_cpi
+    )
+
+    # 변동 후 CPI 예측
+    new_prediction = predict_cpi(
+        new_dubai,
+        new_oman,
+        exchange_rate,
+        previous_cpi
+    )
+
+    difference = new_prediction - original_prediction
+
+    print("\n===== 국제유가 시뮬레이션 결과 =====")
+
+    print(f"국제유가 변동률: {oil_change:+.2f}%")
+
+    print(
+        f"두바이유: ${dubai:.2f} -> "
+        f"${new_dubai:.2f}"
+    )
+
+    print(
+        f"오만유: ${oman:.2f} -> "
+        f"${new_oman:.2f}"
+    )
+
+    print(f"원/달러 환율: {exchange_rate:,.2f}원 (고정)")
+    print(f"이전 달 CPI: {previous_cpi:.3f} (고정)")
+
+    print(f"\n기존 예측 CPI: {original_prediction:.3f}")
+    print(f"변동 후 예측 CPI: {new_prediction:.3f}")
+    print(f"예측 CPI 변화: {difference:+.3f}p")
+
+    print("\n※ 두바이유와 오만유에 동일한 변동률을 적용합니다.")
+    print("※ 환율과 이전 달 CPI는 일정하다고 가정합니다.")
+    print("※ 2024년 5월까지의 데이터로 학습된 모델입니다.")
+    print("※ 실제 경제적 인과관계를 의미하지 않습니다.")
+
+
+# 11. 프로그램 실행
 if __name__ == "__main__":
 
     print("=" * 50)
@@ -169,4 +265,5 @@ if __name__ == "__main__":
     print("머신러닝 기반 소비자물가지수 예측 서비스")
     print("=" * 50)
 
-    prediction_service()
+    oil_simulation()
+
