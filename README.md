@@ -35,6 +35,14 @@
 | CPI | 소비자물가지수 |
 | CPI_lag1 | 이전 달 소비자물가지수(파생변수) |
 
+### 데이터 출처 및 수집
+
+- 한국 소비자물가지수(CPI): 국가통계포털(KOSIS), [https://kosis.kr/](https://kosis.kr/)
+- 원/달러 월평균 환율: 서울외국환중개(SMBS), [http://www.smbs.biz/ExRate/MonAvgStdExRate.jsp](http://www.smbs.biz/ExRate/MonAvgStdExRate.jsp)
+- 두바이유 및 오만유 가격: 페트로넷(Petronet), [https://www.petronet.co.kr/main2.jsp](https://www.petronet.co.kr/main2.jsp)
+
+본 프로젝트는 2024년 고등학교 재학 당시 직접 수집한 1997년 3월부터 2024년 5월까지의 월별 경제지표 327개월분을 CSV 형식으로 재구성하여 활용하였다.
+
 기존에 수집한 데이터를 CSV 형식으로 변환하고, 날짜 형식 통일, 시계열 정렬, 결측치 및 중복 데이터 확인 등의 전처리를 진행하였다.
 
 전처리 결과 결측치, 중복 데이터 및 누락된 월은 발견되지 않았다.
@@ -252,6 +260,7 @@ MAE와 RMSE는 값이 작을수록, R²는 일반적으로 1에 가까울수록 
 | train_model.py | 머신러닝 학습, 튜닝 및 평가 |
 | visualization.py | 모델 성능 시각화 |
 | main.py | CPI 예측 및 시뮬레이션 서비스 |
+| test_main.py | unittest 기반 서비스 자동화 테스트 |
 | cpi_model.joblib | 최종 학습 모델 |
 | model_comparison.csv | 초기 모델 성능 비교 |
 | improved_model_comparison.csv | 특성 공학 적용 후 성능 비교 |
@@ -300,6 +309,26 @@ CPI Prediction Service
 3. 환율 변동 시뮬레이션
 4. 프로그램 종료
 ==================================================
+```
+
+### 13.5 GitHub Copilot 활용 및 자동화 테스트
+
+#### GitHub Copilot 활용 과정
+
+- 기존 코드의 논리적 오류 및 데이터 누수 가능성 검토
+- 학습 코드의 경로 처리, 데이터 검증 및 함수 구조 개선
+- 서비스 코드의 예외 처리 및 안정성 개선
+- `unittest` 기반 자동화 테스트 코드 생성
+
+#### 자동화 테스트 결과
+
+- 총 11개 테스트 통과
+- CPI 예측, 국제유가 시뮬레이션, 환율 시뮬레이션 검증
+- 잘못된 입력, 비유한값, 파일 누락 및 메뉴 종료 검증
+- 테스트 실행 명령어:
+
+```bash
+python -m unittest -v test_main
 ```
 
 ## 14. 연구의 한계 및 향후 개선 방향
