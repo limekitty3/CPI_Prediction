@@ -126,3 +126,223 @@ results_df.to_csv(
 )
 
 print("\n전체 모델 학습 및 성능 비교 완료!")
+
+
+# 11. 특성 공학: 이전 달 CPI 추가
+df["CPI_lag1"] = df["CPI"].shift(1)
+
+df_improved = df.dropna().reset_index(drop=True)
+
+print("\n===== 특성 공학 결과 =====")
+print(df_improved[["date", "CPI", "CPI_lag1"]].head())
+print("전체 데이터:", len(df_improved))
+
+# 12. 개선된 독립변수와 종속변수 설정
+features = ["Dubai", "Oman", "exchange_rate", "CPI_lag1"]
+
+X_improved = df_improved[features]
+y_improved = df_improved["CPI"]
+
+# 13. 학습 데이터와 테스트 데이터 분리
+# 기존 모델과 동일한 테스트 기간 유지
+split_improved = split - 1
+
+X_train_improved = X_improved.iloc[:split_improved]
+X_test_improved = X_improved.iloc[split_improved:]
+
+y_train_improved = y_improved.iloc[:split_improved]
+y_test_improved = y_improved.iloc[split_improved:]
+
+# 14. 개선된 모델 학습 및 성능 평가
+from sklearn.base import clone
+
+improved_results = []
+
+for name, model in all_models.items():
+
+    improved_model = clone(model)
+
+    improved_model.fit(
+        X_train_improved,
+        y_train_improved
+    )
+
+    y_pred = improved_model.predict(X_test_improved)
+
+    improved_results.append({
+        "Model": name,
+        "MAE": mean_absolute_error(
+            y_test_improved, y_pred
+        ),
+        "RMSE": np.sqrt(mean_squared_error(
+            y_test_improved, y_pred
+        )),
+        "R2": r2_score(y_test_improved, y_pred)
+    })
+
+# 15. 단순 예측 모델 평가
+baseline_pred = X_test_improved["CPI_lag1"]
+
+improved_results.append({
+    "Model": "Baseline (Previous CPI)",
+    "MAE": mean_absolute_error(
+        y_test_improved, baseline_pred
+    ),
+    "RMSE": np.sqrt(mean_squared_error(
+        y_test_improved, baseline_pred
+    )),
+    "R2": r2_score(
+        y_test_improved, baseline_pred
+    )
+})
+
+# 16. 개선된 모델 성능 비교
+improved_results_df = pd.DataFrame(improved_results)
+improved_results_df = improved_results_df.sort_values("MAE")
+
+print("\n===== 개선된 모델 성능 비교 =====")
+print(improved_results_df.to_string(index=False))
+
+# 17. 개선 전후 성능 비교
+comparison = results_df.merge(
+    improved_results_df,
+    on="Model",
+    suffixes=("_Before", "_After")
+)
+
+comparison["MAE_Reduction(%)"] = (
+    (comparison["MAE_Before"] - comparison["MAE_After"])
+    / comparison["MAE_Before"] * 100
+)
+
+print("\n===== 개선 전후 성능 비교 =====")
+print(comparison[
+    ["Model", "MAE_Before", "MAE_After", "MAE_Reduction(%)"]
+].to_string(index=False))
+
+# 18. 분석 결과 저장
+improved_results_df.to_csv(
+    "improved_model_comparison.csv",
+    index=False
+)
+
+comparison.to_csv(
+    "before_after_comparison.csv",
+    index=False
+)
+
+print("\n모델 성능 개선 및 비교 완료!")
+
+
+# 19. 시계열 교차검증 및 하이퍼파라미터 튜닝
+from sklearn.model_selection import TimeSeriesSplit
+from sklearn.model_selection import GridSearchCV
+from sklearn.model_selection import cross_val_score
+
+tscv = TimeSeriesSplit(n_splits=5)
+
+param_grids = {
+    "Linear Regression": {},
+
+    "Ridge Regression": {
+        "ridge__alpha": [0.001, 0.01, 0.1, 1, 10, 100]
+    },
+
+    "Decision Tree": {
+        "max_depth": [3, 5, 10, None],
+        "min_samples_split": [2, 5, 10]
+    },
+
+    "Random Forest": {
+        "n_estimators": [50, 100, 200],
+        "max_depth": [3, 5, 10, None]
+    },
+
+    "Gradient Boosting": {
+        "n_estimators": [50, 100, 200],
+        "learning_rate": [0.01, 0.05, 0.1]
+    },
+
+    "AdaBoost": {
+        "n_estimators": [50, 100, 200],
+        "learning_rate": [0.01, 0.1, 1.0]
+    }
+}
+
+# 20. 모델별 최적 하이퍼파라미터 탐색
+tuning_results = []
+tuned_models = {}
+
+print("\n===== 하이퍼파라미터 튜닝 시작 =====")
+
+for name, model in all_models.items():
+
+    print(f"\n{name} 튜닝 중...")
+
+    grid_search = GridSearchCV(
+        estimator=clone(model),
+        param_grid=param_grids[name],
+        cv=tscv,
+        scoring="neg_mean_absolute_error",
+        n_jobs=-1
+    )
+
+    grid_search.fit(
+        X_train_improved,
+        y_train_improved
+    )
+
+    tuned_models[name] = grid_search.best_estimator_
+
+    tuning_results.append({
+        "Model": name,
+        "CV_MAE": -grid_search.best_score_,
+        "Best_Parameters": str(grid_search.best_params_)
+    })
+
+    print("최적 파라미터:", grid_search.best_params_)
+    print("교차검증 MAE:", -grid_search.best_score_)
+
+# 21. 이전 달 CPI만 사용하는 선형회귀 비교
+lag_only_scores = cross_val_score(
+    LinearRegression(),
+    X_train_improved[["CPI_lag1"]],
+    y_train_improved,
+    cv=tscv,
+    scoring="neg_mean_absolute_error"
+)
+
+print("\n===== 이전 달 CPI 단독 모델 =====")
+print("교차검증 MAE:", -lag_only_scores.mean())
+
+# 22. 단순 예측 모델의 교차검증 성능
+baseline_cv_errors = []
+
+for train_idx, val_idx in tscv.split(X_train_improved):
+
+    baseline_val = X_train_improved.iloc[val_idx]["CPI_lag1"]
+    actual_val = y_train_improved.iloc[val_idx]
+
+    baseline_cv_errors.append(
+        mean_absolute_error(actual_val, baseline_val)
+    )
+
+print("\n===== Baseline 교차검증 결과 =====")
+print("교차검증 MAE:", np.mean(baseline_cv_errors))
+
+# 23. 튜닝 결과 비교 및 저장
+tuning_results_df = pd.DataFrame(tuning_results)
+tuning_results_df = tuning_results_df.sort_values("CV_MAE")
+
+print("\n===== 최종 교차검증 성능 비교 =====")
+print(tuning_results_df.to_string(index=False))
+
+tuning_results_df.to_csv(
+    "hyperparameter_tuning_results.csv",
+    index=False
+)
+
+best_model_name = tuning_results_df.iloc[0]["Model"]
+
+print("\n교차검증 기준 최우수 모델:", best_model_name)
+print("\n하이퍼파라미터 튜닝 완료!")

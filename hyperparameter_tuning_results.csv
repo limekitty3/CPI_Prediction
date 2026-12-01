@@ -1,0 +1,7 @@
+Model,CV_MAE,Best_Parameters
+Linear Regression,0.39782135908391025,{}
+Ridge Regression,0.39807938990271097,{'ridge__alpha': 0.001}
+Decision Tree,3.9870815362931635,"{'max_depth': 5, 'min_samples_split': 5}"
+Gradient Boosting,4.187962983652453,"{'learning_rate': 0.05, 'n_estimators': 200}"
+Random Forest,4.302459697674383,"{'max_depth': None, 'n_estimators': 200}"
+AdaBoost,4.57582722991835,"{'learning_rate': 1.0, 'n_estimators': 200}"
