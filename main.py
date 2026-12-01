@@ -5,15 +5,36 @@ from pathlib import Path
 
 # 1. 학습된 머신러닝 모델 불러오기
 BASE_DIR = Path(__file__).resolve().parent
+MODEL_FILE = BASE_DIR / "cpi_model.joblib"
+DATA_FILE = BASE_DIR / "cpi_data.csv"
 
-model = joblib.load(
-    BASE_DIR / "cpi_model.joblib"
-)
+model = None
+data = None
 
-# 2. 학습에 사용된 데이터 불러오기
-data = pd.read_csv(
-    BASE_DIR / "cpi_data.csv"
-)
+
+def load_resources():
+    global model, data
+
+    missing_files = [
+        path.name
+        for path in (MODEL_FILE, DATA_FILE)
+        if not path.is_file()
+    ]
+
+    if missing_files:
+        print(
+            "[오류] 필요한 파일을 찾을 수 없습니다: "
+            + ", ".join(missing_files)
+        )
+        print(
+            "프로젝트 폴더에 모델 파일과 데이터 파일이 있는지 "
+            "확인해 주세요."
+        )
+        return False
+
+    model = joblib.load(MODEL_FILE)
+    data = pd.read_csv(DATA_FILE)
+    return True
 
 # 3. 입력 변수 설정
 features = [
@@ -71,6 +92,10 @@ def predict_cpi(
     previous_cpi
 ):
 
+    if model is None:
+        print("[오류] 학습된 모델이 로드되지 않았습니다.")
+        return None
+
     input_data = pd.DataFrame(
         [[dubai, oman, exchange_rate, previous_cpi]],
         columns=features
@@ -78,7 +103,32 @@ def predict_cpi(
 
     prediction = model.predict(input_data)[0]
 
+    if not validate_finite_values({"모델 예측값": prediction}):
+        return None
+
     return prediction
+
+
+def validate_finite_values(values):
+    invalid_values = []
+
+    for name, value in values.items():
+        try:
+            is_finite = np.isfinite(float(value))
+        except (TypeError, ValueError, OverflowError):
+            is_finite = False
+
+        if not is_finite:
+            invalid_values.append(name)
+
+    if invalid_values:
+        print(
+            "[오류] 계산 결과가 유한한 숫자가 아닙니다: "
+            + ", ".join(invalid_values)
+        )
+        return False
+
+    return True
 
 
 # 7. 학습 데이터 범위 확인
@@ -137,11 +187,20 @@ def prediction_service():
         previous_cpi
     )
 
+    if predicted_cpi is None:
+        return
+
     change = predicted_cpi - previous_cpi
 
     change_rate = (
         change / previous_cpi
     ) * 100
+
+    if not validate_finite_values({
+        "전월 대비 변화량": change,
+        "전월 대비 변화율": change_rate,
+    }):
+        return
 
     print("\n===== CPI 예측 결과 =====")
 
@@ -200,9 +259,18 @@ def oil_simulation():
         previous_cpi
     )
 
+    if original_prediction is None:
+        return
+
     # 국제유가 변동 적용
     new_dubai = dubai * (1 + oil_change / 100)
     new_oman = oman * (1 + oil_change / 100)
+
+    if not validate_finite_values({
+        "변동 후 두바이유": new_dubai,
+        "변동 후 오만유": new_oman,
+    }):
+        return
 
     # 기존 조건의 데이터 범위 확인
     check_input_range(
@@ -228,7 +296,13 @@ def oil_simulation():
         previous_cpi
     )
 
+    if new_prediction is None:
+        return
+
     difference = new_prediction - original_prediction
+
+    if not validate_finite_values({"예측 CPI 변화량": difference}):
+        return
 
     print("\n===== 국제유가 시뮬레이션 결과 =====")
 
@@ -277,10 +351,18 @@ def exchange_simulation():
         previous_cpi
     )
 
+    if original_prediction is None:
+        return
+
     # 환율 변동 적용
     new_exchange_rate = (
         exchange_rate * (1 + exchange_change / 100)
     )
+
+    if not validate_finite_values({
+        "변동 후 원/달러 환율": new_exchange_rate,
+    }):
+        return
 
     # 기존 조건의 데이터 범위 확인
     check_input_range(
@@ -306,7 +388,13 @@ def exchange_simulation():
         previous_cpi
     )
 
+    if new_prediction is None:
+        return
+
     difference = new_prediction - original_prediction
+
+    if not validate_finite_values({"예측 CPI 변화량": difference}):
+        return
 
     print("\n===== 환율 시뮬레이션 결과 =====")
 
@@ -341,6 +429,9 @@ def exchange_simulation():
 
 # 12. 통합 서비스 메뉴
 def main():
+
+    if not load_resources():
+        return
 
     while True:
 
