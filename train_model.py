@@ -346,3 +346,112 @@ best_model_name = tuning_results_df.iloc[0]["Model"]
 
 print("\n교차검증 기준 최우수 모델:", best_model_name)
 print("\n하이퍼파라미터 튜닝 완료!")
+
+
+# 24. 이전 달 CPI 단독 모델의 테스트 성능 평가
+lag_only_model = LinearRegression()
+
+lag_only_model.fit(
+    X_train_improved[["CPI_lag1"]],
+    y_train_improved
+)
+
+lag_only_pred = lag_only_model.predict(
+    X_test_improved[["CPI_lag1"]]
+)
+
+# 25. 최종 서비스용 모델 선정
+final_model_name = best_model_name
+final_model = tuned_models[final_model_name]
+
+final_pred = final_model.predict(X_test_improved)
+
+# 26. 최종 모델 성능 비교
+final_results = []
+
+predictions = {
+    "Baseline": baseline_pred,
+    "CPI Only Regression": lag_only_pred,
+    "Full Feature Regression": final_pred
+}
+
+for name, pred in predictions.items():
+
+    final_results.append({
+        "Model": name,
+        "MAE": mean_absolute_error(
+            y_test_improved, pred
+        ),
+        "RMSE": np.sqrt(mean_squared_error(
+            y_test_improved, pred
+        )),
+        "R2": r2_score(
+            y_test_improved, pred
+        )
+    })
+
+final_results_df = pd.DataFrame(final_results)
+
+print("\n===== 최종 모델 성능 비교 =====")
+print(final_results_df.to_string(index=False))
+
+final_results_df.to_csv(
+    "final_model_evaluation.csv",
+    index=False
+)
+
+# 27. 실제값 및 예측값 저장
+prediction_df = pd.DataFrame({
+    "date": df_improved["date"].iloc[
+        split_improved:
+    ].to_numpy(),
+    "Actual_CPI": y_test_improved.to_numpy(),
+    "Predicted_CPI": final_pred,
+    "Baseline_CPI": baseline_pred.to_numpy(),
+    "Lag_Only_CPI": lag_only_pred
+})
+
+prediction_df.to_csv(
+    "prediction_results.csv",
+    index=False
+)
+
+# 28. 서비스용 모델 전체 데이터 재학습
+service_model = clone(final_model)
+
+service_model.fit(
+    X_improved,
+    y_improved
+)
+
+# 29. 회귀계수 확인
+print("\n===== 최종 서비스 모델 =====")
+print("모델 이름:", final_model_name)
+
+if hasattr(service_model, "coef_"):
+
+    coefficient_df = pd.DataFrame({
+        "Feature": features,
+        "Coefficient": service_model.coef_
+    })
+
+    print("\n===== 독립변수별 회귀계수 =====")
+    print(coefficient_df.to_string(index=False))
+    print("절편:", service_model.intercept_)
+
+    coefficient_df.to_csv(
+        "model_coefficients.csv",
+        index=False
+    )
+
+# 30. 최종 모델 저장
+import joblib
+
+joblib.dump(
+    service_model,
+    "cpi_model.joblib"
+)
+
+print("\n최종 모델 저장 완료!")
+print("파일 이름: cpi_model.joblib")
+print("전체 머신러닝 학습 과정 완료!")
